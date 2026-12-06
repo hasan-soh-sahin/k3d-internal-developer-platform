@@ -1,0 +1,90 @@
+# ci-poller: GitHub'i dakikada bir yoklayip Argo CD Application'lari ve Tekton
+# PipelineRun'lari olusturur (bkz. poll.sh). Argo CD kurulduktan sonra uygulanir;
+# script ConfigMap'i bootstrap'ta poll.sh'tan uretilir:
+#   kubectl -n ci create cm ci-poller-script --from-file=ci-poller/poll.sh
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-poller
+  namespace: ci
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ci-poller
+  namespace: ci
+rules:
+  - apiGroups: [tekton.dev]
+    resources: [pipelineruns]
+    verbs: [create, get, list]
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-poller
+  namespace: ci
+subjects: [{ kind: ServiceAccount, name: ci-poller, namespace: ci }]
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: ci-poller }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ci-poller-apps
+  namespace: argocd
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    verbs: [get, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-poller-apps
+  namespace: argocd
+subjects: [{ kind: ServiceAccount, name: ci-poller, namespace: ci }]
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: ci-poller-apps }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ci-poller
+  namespace: ci
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      template:
+        spec:
+          serviceAccountName: ci-poller
+          restartPolicy: Never
+          containers:
+            - name: poll
+              image: alpine/k8s:1.35.0
+              command: [sh, /scripts/poll.sh]
+              env:
+                - { name: OWNER, value: hasan-soh-sahin }
+                - { name: DAGS_REPO, value: airflow-demo-dags }
+                # RHDH sablonlari yeni repolara topic ekler: Python / PySpark Airflow isi, Streamlit web uygulamasi
+                - { name: JOB_TOPIC, value: k3d-job }
+                - { name: JOB_NAMESPACE, value: airflow-jobs }
+                - { name: SPARK_TOPIC, value: k3d-spark }      # PySpark Airflow isi (ayni namespace)
+                - { name: WEB_TOPIC, value: k3d-app }
+                - { name: WEB_NAMESPACE, value: streamlit-apps }
+                - { name: BOT_NAME, value: tekton-ci }    # gitops-update task'inin git-user-name'i
+                - name: GH_TOKEN
+                  valueFrom: { secretKeyRef: { name: github-basic-auth, key: password } }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { cpu: 200m, memory: 128Mi }
+              volumeMounts: [{ name: scripts, mountPath: /scripts }]
+          volumes:
+            - name: scripts
+              configMap: { name: ci-poller-script }

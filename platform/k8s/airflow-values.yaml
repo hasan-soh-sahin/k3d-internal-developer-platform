@@ -1,0 +1,78 @@
+# Demo amacli hafif Airflow 3 kurulumu (k3d, ~5GB Colima VM)
+executor: LocalExecutor
+
+redis:
+  enabled: false
+statsd:
+  enabled: false
+pgbouncer:
+  enabled: false
+
+postgresql:
+  enabled: true
+  primary:
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+
+# Demo: sabit secret'lar (prod'da kullanmayin)
+webserverSecretKey: demo-webserver-secret-key-change-me
+apiSecretKey: demo-api-secret-key-change-me
+jwtSecret: demo-jwt-secret-change-me
+
+createUserJob:
+  useHelmHooks: false
+  applyCustomEnv: false
+migrateDatabaseJob:
+  useHelmHooks: false
+  applyCustomEnv: false
+
+webserver:
+  defaultUser:
+    enabled: true
+    username: admin
+    password: admin
+    role: Admin
+    email: admin@example.com
+    firstName: Admin
+    lastName: User
+
+config:
+  core:
+    load_examples: 'False'
+    # Yeni DAG'ler (RHDH sablonundan gelenler dahil) beklemeden schedule'a girsin
+    dags_are_paused_at_creation: 'False'
+  dag_processor:
+    refresh_interval: 30
+  scheduler:
+    min_file_process_interval: 30
+
+scheduler:
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { memory: 1Gi }
+apiServer:
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 1Gi }
+dagProcessor:
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { memory: 768Mi }
+triggerer:
+  persistence:
+    enabled: false
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+ingress:
+  apiServer:
+    enabled: true
+    ingressClassName: traefik
+    pathType: Prefix
+    hosts:
+      - name: airflow.localhost
+
+logs:
+  persistence:
+    enabled: false

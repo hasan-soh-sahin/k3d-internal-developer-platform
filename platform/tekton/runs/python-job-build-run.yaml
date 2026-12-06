@@ -1,0 +1,23 @@
+# Normalde gerekmez: ci-poller her yeni commit'te baslatir. Elle tetiklemek icin <ad>'i degistir:
+#   sed 's/APP_NAME/<ad>/g' tekton/runs/python-job-build-run.yaml | kubectl create -f -
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: python-job-build-
+  namespace: ci
+  labels:
+    # RHDH Tekton sekmesi run'lari bu label ile catalog-info'daki backstage.io/kubernetes-id'ye eslestirir
+    backstage.io/kubernetes-id: APP_NAME
+spec:
+  pipelineRef: { name: python-job-build }
+  taskRunTemplate:
+    serviceAccountName: deployer
+  params:
+    - { name: repo-url, value: https://github.com/hasan-soh-sahin/APP_NAME.git }
+    - { name: app-name, value: APP_NAME }
+  workspaces:
+    - name: shared
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: 1Gi } }

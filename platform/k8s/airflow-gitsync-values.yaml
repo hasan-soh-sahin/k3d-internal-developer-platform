@@ -1,0 +1,9 @@
+dags:
+  gitSync:
+    enabled: true
+    repo: https://github.com/hasan-soh-sahin/airflow-demo-dags.git
+    branch: main
+    rev: HEAD
+    subPath: dags
+    period: 30s
+    credentialsSecret: git-credentials   # bootstrap.sh olusturur (GH_TOKEN)

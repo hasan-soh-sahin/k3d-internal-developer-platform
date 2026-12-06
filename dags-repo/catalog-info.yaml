@@ -1,0 +1,23 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: airflow-demo-dags
+  description: Demo Airflow'un DAG reposu (git-sync ile main'den cekilir)
+  annotations:
+    github.com/project-slug: hasan-soh-sahin/airflow-demo-dags
+    # Tekton sekmesi: dag-validate PipelineRun'lari bu label'la gelir (ci-poller ve tekton/runs koyar)
+    backstage.io/kubernetes-id: airflow-demo-dags
+    tekton.dev/cicd: "true"
+  tags: [airflow, dags, python]
+  links:
+    - url: http://airflow.localhost:8080
+      title: Airflow UI
+      icon: dashboard
+    - url: http://airflow.localhost:8080/dags/hello_world
+      title: "DAG: hello_world"
+    - url: http://airflow.localhost:8080/dags/etl_demo
+      title: "DAG: etl_demo"
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/platform-team

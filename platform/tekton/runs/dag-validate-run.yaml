@@ -1,0 +1,22 @@
+# Kullanim: kubectl create -f tekton/runs/dag-validate-run.yaml
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: dag-validate-
+  namespace: ci
+  labels:
+    # RHDH: airflow-demo-dags bileseninin Tekton sekmesi
+    backstage.io/kubernetes-id: airflow-demo-dags
+spec:
+  pipelineRef: { name: dag-validate }
+  taskRunTemplate:
+    serviceAccountName: default
+  params:
+    - name: repo-url
+      value: https://github.com/hasan-soh-sahin/airflow-demo-dags.git
+  workspaces:
+    - name: shared
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: 1Gi } }
