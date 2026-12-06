@@ -1,5 +1,7 @@
 # Internal Developer Platform on k3d
 
+**▶ [Interactive walkthrough](https://hasan-soh-sahin.github.io/k3d-internal-developer-platform/walkthrough.html)**: follow one PySpark job from the RHDH form to its log in Airflow, step by step.
+
 **Red Hat Developer Hub (Backstage) + Apache Airflow 3 + Tekton + Argo CD**, running on a laptop.
 
 A local Internal Developer Platform (IDP) that mirrors a typical enterprise OpenShift setup. It is built around two roles:

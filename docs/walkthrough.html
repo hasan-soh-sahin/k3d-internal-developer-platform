@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Internal Developer Platform on k3d | Interactive walkthrough</title>
+<meta name="description" content="Step-by-step walkthrough: Red Hat Developer Hub (Backstage) templates, Tekton CI, Argo CD GitOps and Airflow 3 on a local k3d cluster.">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0c1729;--panel:#14243b;--line:#475569;--muted:#94a3b8;--text:#e2e8f0;--accent:#7dd3fc;--ok:#86efac;
+  --rhdh:#be123c;--git:#7c3aed;--ci:#0f766e;--tekton:#1d4ed8;--reg:#475569;--argo:#c2410c;--airflow:#0e7490;--pod:#166534}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1060px;margin:auto;padding:32px 20px 48px}
+a{color:var(--accent)}
+small,.kicker{color:var(--accent);letter-spacing:.12em;font-size:13px;text-transform:uppercase}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.15;margin:10px 0}
+h2{margin:6px 0 8px;font-size:clamp(22px,3vw,28px)}
+p{margin:8px 0}
+.lead{color:#cbd5e1;max-width:820px}
+button{font:inherit;color:inherit;background:#1e293b;border:1px solid #64748b;border-radius:8px;padding:10px 15px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:#075985}
+.progress{display:flex;gap:6px;flex-wrap:wrap;margin-top:22px}
+.progress button{flex:1;min-width:44px;padding:8px 4px;font-size:15px;position:relative}
+.progress button.done{background:#10314a}
+.progress button.active{background:#0369a1;border-color:var(--accent)}
+.phase-row{display:flex;gap:6px;margin-top:6px;font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.phase-row span{border-top:2px solid #334155;padding-top:4px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;margin:18px 0}
+.split{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.who{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.06em;padding:4px 10px;border-radius:999px;margin-right:8px}
+.who.platform{background:#3b0764;color:#e9d5ff}
+.who.app{background:#064e3b;color:#a7f3d0}
+.who.auto{background:#1e3a8a;color:#bfdbfe}
+/* flow diagram */
+.flow{display:grid;grid-template-columns:repeat(9,1fr);gap:8px;margin:18px 0 6px;align-items:stretch}
+.node{border-radius:10px;padding:10px 6px;text-align:center;font-weight:700;font-size:14px;line-height:1.25;border:2px solid transparent;
+  opacity:.22;transition:opacity .3s,transform .3s,box-shadow .3s;position:relative;color:#fff;min-height:68px;display:flex;flex-direction:column;justify-content:center}
+.node em{font-style:normal;font-weight:400;font-size:12px;opacity:.85;display:block;margin-top:2px}
+.node.done{opacity:.75}
+.node.on{opacity:1;transform:translateY(-3px);border-color:#fff;box-shadow:0 0 0 4px rgba(125,211,252,.25),0 8px 22px rgba(0,0,0,.35)}
+.node.done::after{content:"✓";position:absolute;top:3px;right:7px;font-size:13px;color:var(--ok)}
+.node.on::after{content:"●";position:absolute;top:2px;right:7px;font-size:12px;color:#fde68a;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.flow-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:6px}
+.shot{margin:16px 0 4px}
+.shot img{width:100%;border-radius:10px;border:1px solid var(--line);display:block}
+.shot figcaption{color:var(--muted);font-size:14px;margin-top:6px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.terminal{background:#070e1b;border-radius:10px;padding:14px 16px;border:1px solid #1e293b;min-width:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+#cmd{color:var(--ok)}
+#out{color:#cbd5e1}
+.why{border-left:3px solid var(--accent);padding:4px 0 4px 14px;margin:14px 0 0;color:#cbd5e1}
+.why b{color:var(--text)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+#message{color:var(--ok);min-height:1.4em}
+.arch{margin-top:28px}
+.arch img{width:100%;border-radius:12px;border:1px solid var(--line)}
+footer{color:var(--muted);font-size:14px;margin-top:26px;border-top:1px solid #1e293b;padding-top:16px}
+@media (max-width:820px){
+  .flow{grid-template-columns:repeat(3,1fr)}
+  .cols{grid-template-columns:1fr}
+  .phase-row{display:none}
+}
+@media (prefers-reduced-motion:reduce){.node,.node.on{transition:none;transform:none}.node.on::after{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <span class="kicker">Platform engineering / hands-on walkthrough</span>
+  <h1>From one form to a scheduled job</h1>
+  <p class="lead">An Internal Developer Platform on a laptop: <b>Red Hat Developer Hub (Backstage)</b> templates, <b>Tekton</b> CI,
+    <b>Argo CD</b> GitOps and <b>Apache Airflow 3</b> on k3d. Follow one PySpark job from the template form to its log in Airflow.
+    — <a href="https://github.com/hasan-soh-sahin/k3d-internal-developer-platform">Source on GitHub</a></p>
+
+  <nav class="progress" id="progress" aria-label="Steps"></nav>
+  <div class="phase-row" aria-hidden="true">
+    <span style="flex:3">Platform team · set up</span>
+    <span style="flex:3">App team · self-service</span>
+    <span style="flex:4">Automation · build, deploy, run</span>
+  </div>
+
+  <section class="panel" aria-labelledby="title">
+    <div class="split">
+      <small id="count"></small>
+      <button id="play" aria-pressed="false">▶ Autoplay</button>
+    </div>
+    <h2 id="title"></h2>
+    <p><span id="who" class="who"></span><span id="desc"></span></p>
+
+    <div class="flow" id="flow" aria-hidden="true"></div>
+    <p class="visually-hidden" id="flowText" style="position:absolute;left:-9999px"></p>
+
+    <figure class="shot" id="shot" hidden><img id="shotImg" alt=""><figcaption id="shotCap"></figcaption></figure>
+
+    <div class="cols">
+      <div class="terminal">
+        <div class="split"><small>Commands</small><button id="copy">Copy</button></div>
+        <pre id="cmd"></pre>
+      </div>
+      <div class="terminal">
+        <small>Output from the lab</small>
+        <pre id="out"></pre>
+      </div>
+    </div>
+    <p class="why" id="why"></p>
+
+    <p id="message" role="status" aria-live="polite"></p>
+    <div class="controls">
+      <button id="prev">← Previous</button>
+      <button id="next" class="primary">Next →</button>
+      <button id="reset">↻ Restart</button>
+    </div>
+  </section>
+
+  <section class="arch">
+    <small>The whole picture</small>
+    <h2>Architecture</h2>
+    <img src="img/architecture.png" alt="Architecture diagram in three lanes. Create: a developer fills an RHDH software template, which creates a job repository, a pull request to the shared DAG repository and a catalog entry. Build: git push, ci-poller, Tekton pipeline and registry. Run: Argo CD syncs a ConfigMap with the image, Airflow 3 reads it and runs the job pod.">
+  </section>
+
+  <footer>
+    Guided walkthrough, not a live cluster. Screenshots and command output come from the author's local lab (Apple Silicon Mac, Colima, k3d).
+    The lab templates are written in Turkish; template labels in the RHDH screenshots were translated to English for this page. Job and task names and the sample data stay as they ran (<i>rapor</i> = report, <i>imaj_bul</i> = find image, <i>spark_calistir</i> = run spark, <i>bolge</i> = region, <i>Bitti</i> = done).
+    Default credentials (admin/admin, guest) are for local demos only. Use ← → keys to navigate.
+  </footer>
+</main>
+
+<script>
+const NODES = [
+  ["rhdh",   "RHDH",       "templates · catalog", "var(--rhdh)"],
+  ["git",    "Git",        "job repo · DAG repo", "var(--git)"],
+  ["poller", "ci-poller",  "finds repos by topic","var(--ci)"],
+  ["tekton", "Tekton",     "test · build",        "var(--tekton)"],
+  ["reg",    "Registry",   "job images",          "var(--reg)"],
+  ["argo",   "Argo CD",    "GitOps sync",         "var(--argo)"],
+  ["cm",     "ConfigMap",  "&lt;job&gt;-image",   "#9a3412"],
+  ["airflow","Airflow 3",  "DAG schedule",        "var(--airflow)"],
+  ["pod",    "Job pod",    "own image",           "var(--pod)"]
+];
+
+// [title, who, description, active nodes, commands, output, why, screenshot?, caption?]
+const steps = [
+ ["Prepare the laptop", "platform",
+  "Colima runs Docker with 6 CPUs and 10 GB RAM. The setup script also pins DNS servers for the VM and the Docker daemon.",
+  [],
+  "git clone https://github.com/hasan-soh-sahin/k3d-internal-developer-platform.git\ncd k3d-internal-developer-platform/platform\n./setup-mac.sh",
+  "$ colima list\nPROFILE  STATUS   ARCH     CPUS  MEMORY  DISK   RUNTIME\ndefault  Running  aarch64  6     10GiB   60GiB  docker\n\n$ colima status\ncolima is running using macOS Virtualization.Framework\narch: aarch64  runtime: docker  mountType: virtiofs",
+  "<b>Why the DNS step?</b> Colima's internal resolver stalled on AAAA lookups. Image pulls from ghcr.io timed out. It looked like slow internet, but it was DNS."],
+
+ ["Bootstrap the platform", "platform",
+  "One script creates the k3d cluster and a local registry. It installs Tekton, Airflow (git-sync), Argo CD and RHDH with Helm, and wires up the GitHub credentials.",
+  ["rhdh","tekton","reg","argo","airflow"],
+  "export GH_TOKEN=<PAT with repo scope>   # never commit it\n./bootstrap.sh\nkubectl get ns",
+  "NAME               STATUS   AGE\nairflow            Active   3d14h\nairflow-jobs       Active   18h\nargocd             Active   37h\nci                 Active   3d14h\nrhdh               Active   3d14h\nstreamlit-apps     Active   124m\ntekton-pipelines   Active   3d16h",
+  "<b>airflow-jobs</b> is where the job pods run. It has its own RBAC, a ResourceQuota and a LimitRange, so a runaway job can't starve Airflow or RHDH on a 16 GB laptop."],
+
+ ["Publish the golden paths", "platform",
+  "The platform team registers its software templates in RHDH. App teams see them under Self-Service: Python Airflow Job, PySpark Airflow Job and Streamlit App.",
+  ["rhdh"],
+  "open http://rhdh.localhost:8080/create\n# templates come from the templates/ folder,\n# registered as a catalog location",
+  "kind: Template\nmetadata:\n  name: pyspark-airflow-job\nspec:\n  steps:\n    - fetch:template              # job skeleton\n    - publish:github              # new repo, topic k3d-spark\n    - fetch:template              # DAG file\n    - publish:github:pull-request # PR to shared DAG repo\n    - catalog:register",
+  "Each template is a <b>golden path</b>: the platform team decides once how a job is built, tested, deployed and scheduled. Teams don't copy pipelines around.",
+  "img/rhdh-templates.jpg", "Real screenshot: RHDH Self-Service page with the PySpark and Python Airflow job templates (template text translated to English for this page)."],
+
+ ["Fill in one form", "app",
+  "A developer picks “PySpark Airflow Job” and fills in four fields: job name, description, owning team and schedule.",
+  ["rhdh"],
+  "# in the RHDH UI (the lab job was called spark-rapor):\nname:     spark-rapor\nowner:    group:default/platform-team\nschedule: @daily\n→ Review → Create",
+  "Scaffolder task (5/5 steps)\n  ✓ Prepare app skeleton      fetch:template\n  ✓ Publish to GitHub         publish:github\n  ✓ Prepare DAG file          fetch:template\n  ✓ Open PR to DAG repo       publish:github:pull-request\n  ✓ Register in catalog       catalog:register",
+  "No ticket, no copy-paste. The form is the only interface the app team needs to start.",
+  "img/rhdh-template-form.jpg", "Real screenshot: the PySpark Airflow Job form, filled with a sample name (form labels translated to English for this page)."],
+
+ ["What the template created", "app",
+  "A new repository with code, tests, a Dockerfile and a deploy manifest, tagged with a GitHub topic. A pull request that adds the DAG to the shared repository. A catalog entry.",
+  ["rhdh","git"],
+  "gh repo clone hasan-soh-sahin/spark-rapor && cd spark-rapor\nfind . -type f -not -path './.git/*' | sort\ncat deploy/k3d/job-image.yaml",
+  "./.dockerignore\n./.gitignore\n./Dockerfile            # python:3.12-slim + Java 21\n./README.md\n./catalog-info.yaml\n./deploy/k3d/job-image.yaml\n./deploy/k3d/kustomization.yaml\n./main.py               # Spark job\n./requirements.txt      # pyspark==4.3.0\n./tests/test_main.py\n\nkind: ConfigMap\nmetadata:\n  name: spark-rapor-image\ndata:\n  image: k3d-registry.localhost:5000/spark-rapor:633d745",
+  "Dependencies live in the <b>job's own image</b>. Airflow's Python environment never changes, so one team's upgrade can't break another team's job."],
+
+ ["Merge the DAG pull request", "app",
+  "Merging the PR adds the DAG to the shared repository. ci-poller starts the dag-validate pipeline (import test of every DAG). Airflow's git-sync picks the file up within about 30 seconds.",
+  ["git","poller","tekton","airflow"],
+  "gh pr merge <pr-number> -R hasan-soh-sahin/airflow-demo-dags --merge\nkubectl -n ci get pipelineruns -l tekton.dev/pipeline=dag-validate",
+  "NAME                 SUCCEEDED   REASON      STARTTIME\ndag-validate-t29ql   True        Succeeded   147m\ndag-validate-c6m65   True        Succeeded   81m",
+  "New DAGs are <b>unpaused on creation</b>. The first task waits, with retries, until the first image build has finished."],
+
+ ["Push → ci-poller → Tekton", "auto",
+  "GitHub webhooks can't reach localhost, so a CronJob polls GitHub every minute by topic. It creates the Argo CD Application the first time and starts the matching Tekton pipeline.",
+  ["git","poller","tekton","reg"],
+  "git commit -am \"Aggregate by region\" && git push\n# ~1 min later:\nkubectl -n ci get pipelineruns",
+  "pipelinerun spark-job-build-598wg  Succeeded\nTASK     STATUS      START      END\nclone    Succeeded   08:10:09   08:10:19\nbuild    Succeeded   08:10:20   08:11:40   # Kaniko\ntest     Succeeded   08:11:40   08:11:53   # pytest in image\ndeploy   Succeeded   08:11:53   08:12:06   # tag→Git",
+  "For PySpark the tests run <b>inside the built image</b>, because a plain Python container has no JVM. Order: build → test → tag. The plain Python pipeline runs pytest before the build."],
+
+ ["Argo CD syncs the new image", "auto",
+  "Tekton doesn't run kubectl apply. It commits the new image tag to deploy/k3d/job-image.yaml. Argo CD syncs that ConfigMap into airflow-jobs.",
+  ["git","argo","cm"],
+  "kubectl -n argocd get applications\nkubectl -n airflow-jobs get cm -o custom-columns=NAME:.metadata.name,IMAGE:.data.image",
+  "NAME          SYNC     HEALTH    PATH         DEST\ndemo-rapor    Synced   Healthy   deploy/k3d   airflow-jobs\nspark-rapor   Synced   Healthy   deploy/k3d   airflow-jobs\n\nNAME                IMAGE\ndemo-rapor-image    k3d-registry.localhost:5000/demo-rapor:7538697\nspark-rapor-image   k3d-registry.localhost:5000/spark-rapor:633d745",
+  "<b>Git is the only way to change what runs.</b> With selfHeal on, a manual kubectl edit is reverted within seconds."],
+
+ ["Airflow runs the job in its own pod", "auto",
+  "At schedule time the first task (imaj_bul, “find image”) reads the image from the ConfigMap. The second runs it with KubernetesPodOperator in airflow-jobs: Spark 4 in local[2] mode, 1 Gi request, 2 Gi limit.",
+  ["cm","airflow","pod"],
+  "kubectl -n airflow-jobs get pods -w\n# or read the task log in the Airflow UI",
+  "Found matching pod spark-rapor-5y6ccv4d\nINFO Basladi (run_id=scheduled__2026-12-06T00:00:00+00:00)\nINFO {'bolge': 'Marmara', 'toplam': 230.4, 'adet': 3}\nINFO {'bolge': 'Ege', 'toplam': 140.0, 'adet': 2}\nINFO {'bolge': 'Akdeniz', 'toplam': 45.25, 'adet': 1}\nINFO Bitti: 3 satir (Spark 4.3.0)\nPod spark-rapor-5y6ccv4d has phase Running\nDeleting pod: spark-rapor-5y6ccv4d",
+  "The pod's log streams into the Airflow task log, so app teams debug in one place. The DAG never hardcodes an image: the next build shows up on the next run.",
+  "img/airflow-spark-log.jpg", "Real screenshot: Airflow 3 task log of spark_calistir (“run spark”). The pod started, Spark 4.3.0 aggregated sales by region (bolge) and the pod was cleaned up."],
+
+ ["Day 2: just git push", "app",
+  "From now on the loop is: change main.py or requirements.txt, push. Test, build, GitOps sync and the next scheduled run happen without anyone from the platform team.",
+  ["git","poller","tekton","reg","argo","cm","airflow","pod"],
+  "vim main.py requirements.txt\ngit commit -am \"Add pyarrow\" && git push\n# next run uses the new image automatically",
+  "Airflow · 5 DAGs\ndemo-rapor   0 * * * *   latest 2026-12-06 12:00 ✓   next 13:00\nspark-rapor  0 0 * * *   latest 2026-12-06 03:00 ✓   next 12-07 03:00\nhsaan1       @weekly     ✓\nhello_world, etl_demo    (built-in examples)",
+  "<b>What's next:</b> identity. GitHub org teams as catalog groups, RHDH sign-in with RBAC, and Airflow and Argo CD roles mapped to those teams.",
+  "img/airflow-dags.jpg", "Real screenshot: Airflow DAG list. Template-created DAGs carry their owner team and job type as tags."]
+];
+
+const WHO = {platform:["Platform team","platform"], app:["App team","app"], auto:["Automation","auto"]};
+let i = 0, timer = null;
+const $ = id => document.getElementById(id);
+
+function render(){
+  const [title, who, desc, active, cmd, out, why, img, cap] = steps[i];
+  $('count').textContent = `Step ${i+1} of ${steps.length}`;
+  $('title').textContent = title;
+  $('who').textContent = WHO[who][0]; $('who').className = 'who ' + WHO[who][1];
+  $('desc').textContent = desc;
+  $('cmd').textContent = cmd;
+  $('out').textContent = out;
+  $('why').innerHTML = why;
+  $('message').textContent = '';
+
+  // nodes seen in earlier steps count as done
+  const seen = new Set(); steps.slice(0, i).forEach(s => s[3].forEach(n => seen.add(n)));
+  $('flow').innerHTML = NODES.map(([id, name, sub, color]) => {
+    const cls = active.includes(id) ? 'on' : (seen.has(id) ? 'done' : '');
+    return `<div class="node ${cls}" style="background:${color}">${name}<em>${sub}</em></div>`;
+  }).join('');
+  $('flowText').textContent = active.length ? 'Components involved: ' + NODES.filter(n => active.includes(n[0])).map(n => n[1]).join(', ') : '';
+
+  if (img){ $('shot').hidden = false; $('shotImg').src = img; $('shotImg').alt = cap; $('shotCap').textContent = cap; }
+  else { $('shot').hidden = true; $('shotImg').removeAttribute('src'); }
+
+  $('progress').replaceChildren(...steps.map((s, j) => {
+    const b = document.createElement('button');
+    b.textContent = j + 1; b.title = s[0]; b.setAttribute('aria-label', `Step ${j+1}: ${s[0]}`);
+    if (j === i) b.setAttribute('aria-current', 'step');
+    b.className = j === i ? 'active' : (j < i ? 'done' : '');
+    b.onclick = () => { stop(); i = j; render(); };
+    return b;
+  }));
+  $('prev').disabled = i === 0;
+  $('next').textContent = i === steps.length - 1 ? 'Replay ↻' : 'Next →';
+}
+function stop(){ clearInterval(timer); timer = null; $('play').textContent = '▶ Autoplay'; $('play').setAttribute('aria-pressed','false'); }
+$('prev').onclick = () => { stop(); i = Math.max(0, i - 1); render(); };
+$('next').onclick = () => { stop(); i = (i + 1) % steps.length; render(); };
+$('reset').onclick = () => { stop(); i = 0; render(); };
+$('play').onclick = () => {
+  if (timer) { stop(); return; }
+  if (i === steps.length - 1) { i = 0; render(); }
+  $('play').textContent = 'Ⅱ Pause'; $('play').setAttribute('aria-pressed','true');
+  timer = setInterval(() => { if (i === steps.length - 1) { stop(); return; } i++; render(); }, 9000);
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(steps[i][4]); $('message').textContent = 'Commands copied.'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('cmd')); getSelection().removeAllRanges(); getSelection().addRange(r);
+          $('message').textContent = 'Commands selected. Press Ctrl+C or Cmd+C.'; }
+};
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea')) return;
+  if (e.key === 'ArrowRight') $('next').click();
+  if (e.key === 'ArrowLeft') $('prev').click();
+});
+render();
+</script>
+</body>
+</html>
