@@ -193,14 +193,16 @@ const steps = [
   ["git","poller","tekton","reg"],
   "git commit -am \"Aggregate by region\" && git push\n# ~1 min later:\nkubectl -n ci get pipelineruns",
   "pipelinerun spark-job-build-598wg  Succeeded\nTASK     STATUS      START      END\nclone    Succeeded   08:10:09   08:10:19\nbuild    Succeeded   08:10:20   08:11:40   # Kaniko\ntest     Succeeded   08:11:40   08:11:53   # pytest in image\ndeploy   Succeeded   08:11:53   08:12:06   # tag→Git",
-  "For PySpark the tests run <b>inside the built image</b>, because a plain Python container has no JVM. Order: build → test → tag. The plain Python pipeline runs pytest before the build."],
+  "For PySpark the tests run <b>inside the built image</b>, because a plain Python container has no JVM. Order: build → test → tag. The plain Python pipeline runs pytest before the build.",
+  "img/tekton-pipelinerun.jpg", "Real screenshot: Tekton Dashboard, spark-job-build run. Four tasks (clone, build, test, deploy) in 1m 57s; the labels link the run to the RHDH component and the commit ci-poller saw."],
 
  ["Argo CD syncs the new image", "auto",
   "Tekton doesn't run kubectl apply. It commits the new image tag to deploy/k3d/job-image.yaml. Argo CD syncs that ConfigMap into airflow-jobs.",
   ["git","argo","cm"],
   "kubectl -n argocd get applications\nkubectl -n airflow-jobs get cm -o custom-columns=NAME:.metadata.name,IMAGE:.data.image",
   "NAME          SYNC     HEALTH    PATH         DEST\ndemo-rapor    Synced   Healthy   deploy/k3d   airflow-jobs\nspark-rapor   Synced   Healthy   deploy/k3d   airflow-jobs\n\nNAME                IMAGE\ndemo-rapor-image    k3d-registry.localhost:5000/demo-rapor:7538697\nspark-rapor-image   k3d-registry.localhost:5000/spark-rapor:633d745",
-  "<b>Git is the only way to change what runs.</b> With selfHeal on, a manual kubectl edit is reverted within seconds."],
+  "<b>Git is the only way to change what runs.</b> With selfHeal on, a manual kubectl edit is reverted within seconds.",
+  "img/argocd-app.jpg", "Real screenshot: Argo CD spark-rapor app, Healthy and Synced. The last sync was a commit by the tekton-ci bot, and the app holds a single resource: the spark-rapor-image ConfigMap."],
 
  ["Airflow runs the job in its own pod", "auto",
   "At schedule time the first task (imaj_bul, “find image”) reads the image from the ConfigMap. The second runs it with KubernetesPodOperator in airflow-jobs: Spark 4 in local[2] mode, 1 Gi request, 2 Gi limit.",
